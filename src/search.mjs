@@ -128,7 +128,7 @@ export async function find(id, opts = {}) {
   return matches;
 }
 
-/** Per-agent counts for `agentgrep agents`. */
+/** Per-agent counts for `agentseek agents`. */
 export async function inventory() {
   const rows = [];
   for (const a of adapters) {

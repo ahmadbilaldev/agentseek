@@ -1,12 +1,12 @@
-# agentgrep
+# agentseek
 
 Search every coding-agent session on your machine from one command.
 
 ```
-agentgrep stripe webhook           # sessions mentioning both words, newest first
-agentgrep "rate limit" -a codex    # exact phrase, one agent
-agentgrep -p shop-api -s 7d        # recent sessions in a project
-agentgrep                          # just browse the latest sessions
+agentseek stripe webhook           # sessions mentioning both words, newest first
+agentseek "rate limit" -a codex    # exact phrase, one agent
+agentseek -p shop-api -s 7d        # recent sessions in a project
+agentseek                          # just browse the latest sessions
 ```
 
 In a terminal you get a picker with live search: type to change the query,
@@ -19,18 +19,18 @@ In a terminal you get a picker with live search: type to change the query,
 Needs Node 22.15+. No dependencies.
 
 ```
-npx agentgrep flaky test      # run without installing
-npm i -g agentgrep            # or install it
+npx agentseek flaky test      # run without installing
+npm i -g agentseek            # or install it
 ```
 
 ## Commands
 
 | | |
 |---|---|
-| `agentgrep [query...]` | search (no query: most recent sessions) |
-| `agentgrep show <id>` | print a transcript (id or unique prefix) |
-| `agentgrep resume <id>` | reopen a session in its agent |
-| `agentgrep agents` | which agents were found, and how many sessions |
+| `agentseek [query...]` | search (no query: most recent sessions) |
+| `agentseek show <id>` | print a transcript (id or unique prefix) |
+| `agentseek resume <id>` | reopen a session in its agent |
+| `agentseek agents` | which agents were found, and how many sessions |
 
 Options: `-a/--agent`, `-p/--project`, `-s/--since` (`12h`, `7d`, `2w`, `3m`, or a date),
 `-n/--limit`, `--all` (also search tool calls and output), `--plain`, `--json`.

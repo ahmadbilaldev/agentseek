@@ -5,13 +5,13 @@ import { search, find, inventory, since, terms } from '../src/search.mjs';
 import { printResults, picker, transcript, page, resumeCommand, runResume, badge, bold, dim, fg, ago } from '../src/ui.mjs';
 import { tilde } from '../src/util.mjs';
 
-const HELP = `${bold('agentgrep')}  search every coding-agent session on this machine
+const HELP = `${bold('agentseek')}  search every coding-agent session on this machine
 
 ${bold('Usage')}
-  agentgrep [query...]       search sessions (no query: most recent sessions)
-  agentgrep show <id>        print a session transcript (id or unique prefix)
-  agentgrep resume <id>      reopen a session in its agent, in its folder
-  agentgrep agents           which agents were found, and how many sessions
+  agentseek [query...]       search sessions (no query: most recent sessions)
+  agentseek show <id>        print a session transcript (id or unique prefix)
+  agentseek resume <id>      reopen a session in its agent, in its folder
+  agentseek agents           which agents were found, and how many sessions
 
 ${bold('Query')}
   Words are AND-ed and case-insensitive. Use "double quotes" for an exact phrase.
@@ -80,7 +80,7 @@ async function main() {
   if (tty) process.stderr.write('\r\x1b[K');
 
   if (o.json) return void console.log(JSON.stringify(results.map((r) => toJson(r)), null, 2));
-  if (!results.length) { console.error(query ? `No sessions match “${query}”.` : 'No sessions found. Run `agentgrep agents` to see what was detected.'); process.exitCode = 1; return; }
+  if (!results.length) { console.error(query ? `No sessions match “${query}”.` : 'No sessions found. Run `agentseek agents` to see what was detected.'); process.exitCode = 1; return; }
   printResults(results, terms(query));
 }
 

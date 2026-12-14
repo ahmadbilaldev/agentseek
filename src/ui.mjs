@@ -67,7 +67,7 @@ export function printResults(results, terms) {
     console.log(`  ${dim(meta(r).join(' · '))}`);
     for (const l of previewLines(r, mark, 3, width - 2)) console.log(`  ${l}`);
     const cmd = resumeCommand(s);
-    console.log(`  ${dim('$ ' + (cmd ?? `agentgrep show ${s.id}`))}\n`);
+    console.log(`  ${dim('$ ' + (cmd ?? `agentseek show ${s.id}`))}\n`);
   }
 }
 
@@ -123,7 +123,7 @@ export function picker(run, { query = '', all = false, toTerms } = {}) {
     if (sel >= top + listH) top = sel - listH + 1;
     const nameW = Math.max(0, ...results.map((r) => r.session.agent.name.length));
     const status = busy ? 'searching…' : `${results.length} session${results.length === 1 ? '' : 's'}`;
-    const lines = [`${bold(fg(221)(' agentgrep ❯'))} ${query}${inverse(' ')} ${dim((query ? '' : 'type to search  ') + '· ' + status)}`, ''];
+    const lines = [`${bold(fg(221)(' agentseek ❯'))} ${query}${inverse(' ')} ${dim((query ? '' : 'type to search  ') + '· ' + status)}`, ''];
     for (let i = top; i < Math.min(results.length, top + listH); i++) {
       const s = results[i].session;
       const right = `${ago(s.updated)} · ${cut(tilde(s.cwd).split('/').slice(-2).join('/'), 28)}`;
@@ -179,7 +179,7 @@ export function picker(run, { query = '', all = false, toTerms } = {}) {
         }
       } else if (k === '\x19') {
         if (s) {
-          const cmd = resumeCommand(s) ?? `agentgrep show ${s.id}`;
+          const cmd = resumeCommand(s) ?? `agentseek show ${s.id}`;
           const r = spawnSync('pbcopy', { input: cmd });
           note = r.error || r.status ? cmd : `Copied: ${cmd}`;
         }
