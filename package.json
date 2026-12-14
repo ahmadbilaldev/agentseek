@@ -1,12 +1,36 @@
 {
   "name": "agentseek",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Search every coding-agent session on your machine: Claude Code, Codex, OpenCode, Command Code, DeepSeek Harness, Gemini CLI, Copilot CLI, Cursor, Pi and Droid.",
-  "keywords": ["cli", "coding-agent", "sessions", "search", "claude-code", "codex", "opencode", "gemini-cli", "cursor", "history"],
+  "keywords": [
+    "cli",
+    "coding-agent",
+    "sessions",
+    "search",
+    "claude-code",
+    "codex",
+    "opencode",
+    "gemini-cli",
+    "cursor",
+    "history"
+  ],
   "type": "module",
-  "bin": { "agentseek": "bin/agentseek.mjs" },
-  "files": ["bin", "src"],
-  "engines": { "node": ">=22.15" },
+  "bin": {
+    "agentseek": "bin/agentseek.mjs"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22.15"
+  },
   "author": "Ahmad Bilal",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmadbilaldev/agentseek.git"
+  },
+  "homepage": "https://github.com/ahmadbilaldev/agentseek#readme",
+  "bugs": "https://github.com/ahmadbilaldev/agentseek/issues"
 }
