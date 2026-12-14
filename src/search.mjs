@@ -1,10 +1,12 @@
 import { adapters } from './adapters.mjs';
+import { clean } from './util.mjs';
 
 /** Split a query into lowercase terms; "quoted phrases" stay together. */
 export function terms(query) {
   const out = [];
-  for (const m of query.matchAll(/"([^"]+)"|(\S+)/g)) out.push((m[1] ?? m[2]).toLowerCase());
-  return out;
+  // An unclosed quote is a phrase still being typed.
+  for (const m of query.matchAll(/"([^"]+)"?|([^\s"]+)/g)) out.push((m[1] ?? m[2]).toLowerCase());
+  return [...new Set(out)];
 }
 
 /** "7d", "12h", "2w", "3m" or a date -> epoch millis cutoff. */
@@ -44,12 +46,15 @@ async function load(ref, text) {
   s.path = ref.path;
   s.updated = s.messages.findLast((m) => m.ts)?.ts ?? ref.mtime;
   s.started = s.messages.find((m) => m.ts)?.ts ?? s.updated;
-  s.title ||= (s.messages.find((m) => m.role === 'user') ?? s.messages[0]).text.replace(/\s+/g, ' ').slice(0, 120);
+  s.title = clean(s.title).replace(/\s+/g, ' ').trim() || (s.messages.find((m) => m.role === 'user') ?? s.messages[0]).text.replace(/\s+/g, ' ').slice(0, 120);
+  s.cwd = clean(s.cwd) || undefined;
+  s.id = clean(s.id);
   return s;
 }
 
 function snippet(text, at, len, width = 150) {
-  const from = at < 40 ? 0 : at - 30;
+  let from = at < 40 ? 0 : at - 30;
+  if (from > 0) { const sp = text.indexOf(' ', from); if (sp !== -1 && sp < at) from = sp + 1; } // start on a word
   const cut = text.slice(from, from + width).replace(/\s+/g, ' ').trim();
   return (from > 0 ? '…' : '') + cut + (from + width < text.length ? '…' : '');
 }
@@ -60,6 +65,7 @@ function snippet(text, at, len, width = 150) {
  */
 const listed = new Map(); // ref lists and parsed sessions are kept so the picker's live search stays fast
 const parsed = new Map();
+const absent = new Map(); // path -> terms known not to be in that file, so longer queries skip it unread
 
 export async function search(query, { agents, cutoff, project, limit = 30, all = false, onProgress, signal } = {}) {
   const q = terms(query);
@@ -70,7 +76,7 @@ export async function search(query, { agents, cutoff, project, limit = 30, all =
   // Raw-text prefilter only works when the term survives JSON escaping unchanged.
   const raw = q.filter((t) => !/["\\\n]/.test(t));
   const results = [];
-  let scanned = 0;
+  let scanned = 0, more = false;
   for (const ref of list) {
     onProgress?.(++scanned, list.length);
     if (signal) { // interactive: stay responsive to keys and stop when the query changes
@@ -79,11 +85,15 @@ export async function search(query, { agents, cutoff, project, limit = 30, all =
     }
     let s = parsed.get(ref.path);
     if (s === undefined) {
+      // A title kept outside the session file (ref.hint) counts as part of the text.
+      const gone = absent.get(ref.path);
+      if (gone && raw.some((t) => gone.some((a) => t.includes(a)))) continue;
       let text;
       try { text = ref.read(); } catch { continue; }
       if (text != null && raw.length) {
-        const low = text.toLowerCase();
-        if (!raw.every((t) => low.includes(t))) continue;
+        const low = text.toLowerCase() + '\n' + (ref.hint ?? '').toLowerCase();
+        const miss = raw.find((t) => !low.includes(t));
+        if (miss) { if (!gone) absent.set(ref.path, [miss]); else if (gone.length < 8) gone.push(miss); continue; }
       }
       s = await load(ref, text);
       parsed.set(ref.path, s);
@@ -108,10 +118,12 @@ export async function search(query, { agents, cutoff, project, limit = 30, all =
     inTitle.forEach((t) => found.add(t));
     if (q.length && found.size < q.length) continue;
     hits.sort((a, b) => b.n - a.n);
+    if (results.length >= limit) { more = true; break; } // one past the limit: there are more
     results.push({ session: s, hits, count: hits.length });
-    if (results.length >= limit) break;
   }
-  return results.sort((a, b) => b.session.updated - a.session.updated);
+  results.sort((a, b) => b.session.updated - a.session.updated);
+  results.more = more;
+  return results;
 }
 
 /** Find one session by id (or unique id prefix). */

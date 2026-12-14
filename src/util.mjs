@@ -51,6 +51,9 @@ export function toMs(v) {
   return Number.isNaN(n) ? undefined : n;
 }
 
+/** Session text is untrusted: drop escape and control characters so it can't drive the terminal. */
+export const clean = (s) => String(s ?? '').replace(/\x1b(?:\[[0-?]*[ -\/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|.)?|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
+
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : JSON.stringify(v));
 
 /**
@@ -86,7 +89,7 @@ export function newSession(init = {}) {
   s.add = (role, content, ts) => {
     const r = role === 'user' || role === 'human' ? 'user' : role === 'tool' ? 'tool' : 'assistant';
     for (const p of parts(content)) {
-      const text = p.text.trim();
+      const text = clean(p.text).trim();
       if (text) s.messages.push({ role: p.kind === 'tool' ? 'tool' : r, text, ts: toMs(ts) });
     }
   };

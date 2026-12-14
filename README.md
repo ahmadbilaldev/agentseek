@@ -59,9 +59,10 @@ agentseek agents                    # which agents were found, and how many sess
 | Key | Action |
 |---|---|
 | type, `backspace` | change the search |
-| `↑` `↓` | move |
+| `↑` `↓` `PgUp` `PgDn` `Home` `End` | move (scrolling past the end loads more) |
 | `⏎` | resume the session in its agent |
 | `tab` | read the transcript |
+| `ctrl-a` | show one agent at a time (press again for the next, then all) |
 | `ctrl-y` | copy the resume command |
 | `esc` | quit |
 
@@ -81,7 +82,7 @@ agentseek agents                    # which agents were found, and how many sess
 | `-a, --agent <name>` | only these agents (repeat or comma-separate) |
 | `-p, --project <text>` | only sessions whose folder contains this text |
 | `-s, --since <when>` | `12h`, `7d`, `2w`, `3m` or a date |
-| `-n, --limit <n>` | max sessions (default 30) |
+| `-n, --limit <n>` | max sessions (default 30; the picker loads 100 and more as you scroll) |
 | `--all` | also search tool calls and tool output |
 | `--plain` | print results instead of opening the picker |
 | `--json` | machine-readable output |

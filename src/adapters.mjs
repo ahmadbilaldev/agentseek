@@ -38,10 +38,12 @@ const codex = {
   list() {
     const files = ['sessions', 'archived_sessions'].flatMap((d) =>
       walk(path.join(this.root(), d), (n) => /^rollout-.*\.jsonl(\.zst)?$/.test(n), 4));
-    return fileRefs(files, (p) => {
+    const refs = fileRefs(files, (p) => {
       const buf = fs.readFileSync(p);
       return (p.endsWith('.zst') ? zlib.zstdDecompressSync(buf) : buf).toString('utf8');
     });
+    for (const r of refs) r.hint = this.titles().get(r.path.match(/([0-9a-f]{8}-[0-9a-f-]{27})\.jsonl/)?.[1]);
+    return refs;
   },
   titles() {
     if (!this._titles) {
@@ -198,7 +200,12 @@ const gemini = {
 const copilot = {
   id: 'copilot', name: 'Copilot CLI', color: 177,
   root: () => home('.copilot', 'session-state'),
-  list() { return fileRefs(walk(this.root(), (n, p) => n === 'events.jsonl' || (n.endsWith('.jsonl') && path.dirname(p) === this.root()), 1)); },
+  title(dir) { try { return /^name:\s*(?![|>])["']?(.+?)["']?\s*$/m.exec(fs.readFileSync(path.join(dir, 'workspace.yaml'), 'utf8'))?.[1]; } catch {} },
+  list() {
+    const refs = fileRefs(walk(this.root(), (n, p) => n === 'events.jsonl' || (n.endsWith('.jsonl') && path.dirname(p) === this.root()), 1));
+    for (const r of refs) r.hint = this.title(path.dirname(r.path));
+    return refs;
+  },
   parse(ref, text) {
     const dir = path.dirname(ref.path);
     const s = newSession({ id: path.basename(ref.path) === 'events.jsonl' ? path.basename(dir) : path.basename(ref.path, '.jsonl') });
@@ -211,7 +218,7 @@ const copilot = {
         for (const t of d.toolRequests ?? []) s.add('tool', [{ type: 'tool', name: t.name, content: t.arguments }], o.timestamp);
       }
     }
-    try { s.title = /^name:\s*(?![|>])["']?(.+?)["']?\s*$/m.exec(fs.readFileSync(path.join(dir, 'workspace.yaml'), 'utf8'))?.[1]; } catch {}
+    s.title = ref.hint;
     return s;
   },
   resume: (s) => ['copilot', `--resume=${s.id}`],

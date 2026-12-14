@@ -6,7 +6,7 @@ const emitWarning = process.emitWarning;
 process.emitWarning = (w, ...rest) => (String(w?.message ?? w).includes('SQLite') ? undefined : emitWarning.call(process, w, ...rest));
 
 import { adapters } from '../src/adapters.mjs';
-import { search, find, inventory, since, terms } from '../src/search.mjs';
+import { search, find, inventory, since, terms, pickAdapters } from '../src/search.mjs';
 import { printResults, picker, transcript, page, resumeCommand, runResume, badge, bold, dim, fg, ago } from '../src/ui.mjs';
 import { tilde } from '../src/util.mjs';
 
@@ -25,7 +25,7 @@ ${bold('Options')}
   -a, --agent <name>         only these agents (repeatable or comma-separated)
   -p, --project <text>       only sessions whose folder contains this text
   -s, --since <when>         only sessions touched since 12h, 7d, 2w, 3m or a date
-  -n, --limit <n>            max sessions to return (default 30)
+  -n, --limit <n>            max sessions (default 30; the picker loads more as you scroll)
       --all                  also search tool calls and tool output
       --plain                print results instead of opening the picker
       --json                 machine-readable output
@@ -41,7 +41,7 @@ async function main() {
       agent: { type: 'string', short: 'a', multiple: true },
       project: { type: 'string', short: 'p' },
       since: { type: 'string', short: 's' },
-      limit: { type: 'string', short: 'n', default: '30' },
+      limit: { type: 'string', short: 'n' },
       all: { type: 'boolean' },
       plain: { type: 'boolean' },
       json: { type: 'boolean' },
@@ -61,6 +61,7 @@ async function main() {
     return;
   }
 
+  if ((cmd === 'show' || cmd === 'resume') && !rest.length) throw new Error(`Usage: agentseek ${cmd} <id>`);
   if ((cmd === 'show' || cmd === 'resume') && rest.length === 1) {
     const found = await find(rest[0], { agents: o.agent });
     if (!found.length) throw new Error(`No session with id "${rest[0]}".`);
@@ -71,10 +72,14 @@ async function main() {
   }
 
   const query = (cmd === 'search' ? rest : positionals).join(' ');
-  const limit = Math.max(1, parseInt(o.limit, 10) || 30);
-  const opts = { agents: o.agent, project: o.project, cutoff: since(o.since), limit, all: o.all };
-  if (!o.json && !o.plain && process.stdout.isTTY && process.stdin.isTTY)
-    return picker((q, signal) => search(q, { ...opts, signal }), { query, all: o.all, toTerms: terms });
+  if (o.limit != null && !(parseInt(o.limit, 10) > 0)) throw new Error(`--limit needs a positive number, got "${o.limit}".`);
+  const limit = o.limit != null ? parseInt(o.limit, 10) : null;
+  const opts = { agents: o.agent, project: o.project, cutoff: since(o.since), limit: limit ?? 30, all: o.all };
+  if (!o.json && !o.plain && process.stdout.isTTY && process.stdin.isTTY) {
+    // The picker scrolls, so it loads more by default; ctrl-a narrows to one of the agents that have sessions.
+    const found = (await inventory()).filter((r) => r.count && pickAdapters(o.agent).includes(r.agent)).map((r) => r.agent);
+    return picker((q, signal, agent, cap) => search(q, { ...opts, limit: cap, agents: agent ? [agent.id] : o.agent, signal }), { query, all: o.all, toTerms: terms, agents: found, page: limit ?? 100 });
+  }
 
   const tty = process.stderr.isTTY && !o.json;
   let last = 0;
