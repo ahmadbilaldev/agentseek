@@ -88,6 +88,18 @@ agentseek agents                    # which agents were found, and how many sess
 
 Words are AND-ed and case-insensitive. Use `"double quotes"` for an exact phrase.
 
+## Remote machines
+
+Agents keep their sessions on the machine they ran on, so sessions from a dev box or a
+server live there. Run `agentseek` on that machine over SSH; the picker works, and
+resuming opens the agent there, in the right folder.
+
+```bash
+ssh -t devbox npx agentseek flaky test
+```
+
+Sessions that only exist in a vendor's cloud are not searched.
+
 ## Supported agents
 
 | Agent | Sessions read from | Resumes with |

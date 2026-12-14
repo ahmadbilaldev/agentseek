@@ -1,5 +1,10 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
+
+// Node 22 prints an ExperimentalWarning the first time node:sqlite loads; it would land in the middle of the picker.
+const emitWarning = process.emitWarning;
+process.emitWarning = (w, ...rest) => (String(w?.message ?? w).includes('SQLite') ? undefined : emitWarning.call(process, w, ...rest));
+
 import { adapters } from '../src/adapters.mjs';
 import { search, find, inventory, since, terms } from '../src/search.mjs';
 import { printResults, picker, transcript, page, resumeCommand, runResume, badge, bold, dim, fg, ago } from '../src/ui.mjs';
