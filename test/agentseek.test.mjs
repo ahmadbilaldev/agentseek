@@ -33,6 +33,11 @@ describe('every agent', () => {
   });
 });
 
+test('--version prints the package version', () => withHome((h) => {
+  const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  for (const flag of ['--version', '-v']) assert.equal(h.run([flag]).stdout, version + '\n');
+}));
+
 test('query: case-insensitive, AND-ed, phrases, special characters', () => withHome((h) => {
   h.write(`.claude/projects/p/${uuid(1)}.jsonl`, claudeSession(uuid(1), '/work/a', [['user', 'Fix the Rate Limit (v2.0) in ÜBER service']]));
   const n = (...q) => h.run([...q, '--json']).json().length;
