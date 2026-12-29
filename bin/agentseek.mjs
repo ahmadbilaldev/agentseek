@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 // Node 22 prints an ExperimentalWarning the first time node:sqlite loads; it would land in the middle of the picker.
@@ -12,7 +13,7 @@ import { brief, self } from '../src/brief.mjs';
 import { skillText, installSkill, uninstallSkill, skillAgents, skillPlaces } from '../src/skill.mjs';
 import { home, tilde } from '../src/util.mjs';
 
-const HELP = `${bold('agentseek')}  search every coding-agent session on this machine
+const HELP = `${bold('agentseek')}  search every coding-agent session on your machine, resume it in any agent
 
 ${bold('Usage')}
   agentseek [query...]       search sessions (no query: most recent sessions)
@@ -41,6 +42,7 @@ ${bold('Options')}
       --plain                print results instead of opening the picker
       --brief                short plain results, for agents to read
       --json                 machine-readable output
+  -v, --version
   -h, --help
 
 ${bold('Agents')}  ${adapters.map((a) => a.id).join(', ')}
@@ -65,9 +67,11 @@ async function main() {
       plain: { type: 'boolean' },
       json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' },
     },
   });
   if (o.help) return void process.stdout.write(HELP);
+  if (o.version) return void console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
   // --brief always searches, so an agent looking for "skill install" can't run it by accident.
   const [cmd, ...rest] = o.brief ? ['search', ...positionals] : positionals;
 

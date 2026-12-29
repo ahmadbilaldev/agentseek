@@ -1,7 +1,7 @@
 {
   "name": "agentseek",
-  "version": "0.2.0",
-  "description": "Search every coding-agent session on your machine: Claude Code, Codex, OpenCode, Command Code, DeepSeek Harness, Gemini CLI, Copilot CLI, Cursor, Pi and Droid.",
+  "version": "0.2.1",
+  "description": "Search every coding-agent session on your machine. Resume it in any agent. Claude Code, Codex, OpenCode, Command Code, DeepSeek Harness, Gemini CLI, Copilot CLI, Cursor, Pi and Droid.",
   "keywords": [
     "cli",
     "coding-agent",

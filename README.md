@@ -1,7 +1,7 @@
 <h1 align="center">agentseek</h1>
 
 <p align="center">
-  <b>Search every coding-agent session on your machine. Resume it where it ran.</b><br>
+  <b>Search every coding-agent session on your machine. Resume it in any agent.</b><br>
   Claude Code · Codex · OpenCode · Command Code · DeepSeek Harness · Gemini CLI · Copilot CLI · Cursor · Pi · Droid
 </p>
 
@@ -16,28 +16,9 @@
   <img src="assets/demo.gif" alt="agentseek picker: typing 'stripe webhook' narrows sessions from ten agents to four, then selects the Codex one" width="820">
 </p>
 
-```
-npx agentseek flaky test
-```
-
-You fixed it last week. Was that in Claude Code? Codex? OpenCode? Each agent keeps its
-history in its own folder and its own format. `agentseek` reads all of them, so you
-type what you remember and get the session back, whichever agent it was in.
-
-## Features
-
-- **One search, ten agents.** Every session on disk, newest first, in one list.
-- **Live picker.** Results narrow as you type. Matching lines are shown under the selection.
-- **Resume in place.** `⏎` reopens the session in its own agent, in the folder it ran in. If the
-  folder has moved, `agentseek` looks for it, asks, and remembers.
-- **Continue in another agent.** `ctrl-o` hands a Codex session to Claude Code, or to
-  any other installed agent except DeepSeek Harness.
-- **Your agents can search too.** `agentseek skill install` teaches them to look up past sessions.
-- **Read without resuming.** `tab` opens the transcript in your pager, at the matching message.
-- **Filters.** By agent, by project folder, by how recent, by file edited.
-- **No noise.** Repeated sessions fold into one row; automated ones stay out of the way.
-- **Scriptable.** `--plain` for pipes, `--json` for everything else.
-- **Local and read-only.** No index, no daemon, no network, no dependencies.
+You fixed it last week. Was that in Claude Code? Codex? OpenCode? Each agent keeps its history
+in its own folder and its own format. `agentseek` searches all of them, and lets you pick the
+work back up in whichever agent you want.
 
 ## Install
 
@@ -47,6 +28,34 @@ Requires Node 22.15 or newer.
 npx agentseek            # run without installing
 npm install -g agentseek # or keep it around
 ```
+
+### For AI agents
+
+Give this to your AI agent to install agentseek:
+
+```text
+Install agentseek, a CLI that searches my past coding-agent sessions:
+1. Check that `node --version` is 22.15 or newer. If it isn't, stop and tell me.
+2. Run `npm install -g agentseek`. If that fails on permissions, don't use sudo; tell me.
+3. Run `agentseek skill install --yes`. It adds a skill to the global skills folders of the agents I use. Tell me which ones.
+```
+
+Then start a new session and ask something like "how did we fix the login bug last time?"
+
+## Why agentseek
+
+- **Continue in another agent.** Hit a limit in Codex? Press `ctrl-o` and carry on in Claude Code,
+  with a brief of what was asked, which files changed and where it stopped.
+  [More](#continue-in-another-agent)
+- **Your agents can search too.** With the skill, an agent can look up how something was solved
+  before, even if a different agent solved it. [More](#let-your-agents-search)
+- **One search, ten agents.** Every session on disk in one list that narrows as you type.
+- **Resume in place.** `⏎` reopens a session in its own agent, in the folder it ran in. If the
+  folder has moved, `agentseek` looks for it, asks, and remembers.
+- **Search by file.** `--file src/auth.ts` finds the sessions that edited it.
+- **Read without resuming.** `tab` opens the transcript at the matching message.
+- **No noise.** Repeated sessions fold into one row; automated ones stay out of the way.
+- **Local and read-only.** No index, no daemon, no network, no dependencies.
 
 ## Usage
 
@@ -104,12 +113,14 @@ To search for one of these words on its own, use `agentseek search doctor`.
 | `--brief` | short plain results, for agents to read |
 | `--plain` | print results instead of opening the picker |
 | `--json` | machine-readable output |
+| `-v, --version` | print the version |
 
 Words are AND-ed and case-insensitive. Use `"double quotes"` for an exact phrase.
 
 ## Continue in another agent
 
-Press `ctrl-o` on a session, or run `agentseek continue <id> --in claude`. The new agent opens in
+Press `ctrl-o` on a session, or run `agentseek continue <id> --in claude`. You can continue in any
+installed agent except DeepSeek Harness, though its sessions can be continued elsewhere. The new agent opens in
 the same folder with a brief as its first prompt: the original request, later requests, the files
 changed, how the session ended, and how to look up the rest. You see the brief first and can edit it.
 
@@ -187,7 +198,7 @@ agent you pick.
 
 ## Adding an agent
 
-An agent is one object in [`src/adapters.mjs`](src/adapters.mjs) with three functions:
+An agent is one object in [`src/adapters.mjs`](src/adapters.mjs) with these functions:
 
 ```js
 {
