@@ -1,13 +1,19 @@
 // One adapter per coding agent. Each exposes:
 //   list()            -> [{ path, mtime, read() }]   cheap: no parsing
 //   parse(ref, text)  -> session ({ id, cwd, title, messages }) or null
-//   resume(session)   -> argv that reopens the session, or null
+//   resume(session, dir) -> argv that reopens the session, or null (dir: where its folder is now)
+//   start(prompt)     -> argv that opens a new interactive session with a first prompt (optional)
+//   skills()          -> global folder the agent loads skills from (optional)
+// parse() may set session.automated to a short reason when no person started the session.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { home, walk, fileRefs, jsonl, readJson, newSession, openDb } from './util.mjs';
 
 const env = (name, fallback) => process.env[name] || fallback;
+// The personal skills folder that every agent here reads, except Claude Code. One copy there instead of one
+// per agent, because an agent that reads both its own folder and this one would list the skill twice.
+const sharedSkills = () => home('.agents', 'skills');
 // Prompt wrappers the harness injects as "user" messages; never something the user typed.
 const INJECTED = /^\s*(<(local-command|command-|system-reminder|task-notification|environment_context|user_instructions|external_)|# AGENTS\.md instructions)/;
 
@@ -30,6 +36,8 @@ const claude = {
     return s;
   },
   resume: (s) => ['claude', '--resume', s.id],
+  start: (p) => ['claude', p],
+  skills: () => path.join(env('CLAUDE_CONFIG_DIR', home('.claude')), 'skills'),
 };
 
 const codex = {
@@ -59,7 +67,11 @@ const codex = {
     const s = newSession();
     for (const o of jsonl(text)) {
       const p = o.payload ?? o; // very old rollouts have no envelope
-      if (o.type === 'session_meta' || (!o.type && p.id && !s.id)) { s.id ??= p.id; s.cwd ??= p.cwd; continue; }
+      if (o.type === 'session_meta' || (!o.type && p.id && !s.id)) {
+        // Reviews and helpers Codex starts by itself are stored next to the user's own sessions.
+        if (!s.id && p.source?.subagent) s.automated = p.source.subagent.other === 'guardian' ? 'automatic review' : 'subagent';
+        s.id ??= p.id; s.cwd ??= p.cwd; continue;
+      }
       if (o.type && o.type !== 'response_item') continue;
       if (p.type === 'message') {
         if (p.role !== 'user' && p.role !== 'assistant') continue;
@@ -69,14 +81,16 @@ const codex = {
         s.add(p.role, p.content, o.timestamp);
       } else if (/call/.test(p.type || '')) {
         const body = p.input ?? p.arguments ?? p.output ?? p.action ?? '';
-        s.add('tool', [{ type: 'tool', name: p.name, content: body }], o.timestamp);
+        s.add('tool', [{ type: /output/.test(p.type) ? 'tool-result' : 'tool', name: p.name, content: body }], o.timestamp);
       }
     }
     s.id ??= ref.path.match(/([0-9a-f]{8}-[0-9a-f-]{27})\.jsonl/)?.[1];
     s.title = this.titles().get(s.id);
     return s;
   },
-  resume: (s) => ['codex', 'resume', s.id],
+  resume: (s, dir) => ['codex', 'resume', ...(dir && dir !== s.cwd ? ['-C', dir] : []), s.id],
+  start: (p) => ['codex', p],
+  skills: sharedSkills,
 };
 
 const commandcode = {
@@ -92,6 +106,8 @@ const commandcode = {
     return s;
   },
   resume: (s) => ['cmd', '--resume', s.id],
+  start: (p) => ['cmd', p],
+  skills: sharedSkills,
 };
 
 // ---- Agents below follow their published source / community-documented formats. ----
@@ -138,6 +154,8 @@ const opencode = {
     return s;
   },
   resume: (s) => ['opencode', '--session', s.id],
+  start: (p) => ['opencode', '--prompt', p],
+  skills: sharedSkills,
 };
 
 const ZSTD_MAGIC = 0xfd2fb528;
@@ -168,6 +186,7 @@ const deepseek = {
     return s.id ? s : null;
   },
   resume: (s) => ['dsh', 'tui', '--resume', s.id],
+  skills: sharedSkills,
 };
 
 const gemini = {
@@ -195,6 +214,8 @@ const gemini = {
     return s.id ? s : null;
   },
   resume: (s) => ['gemini', '--resume', s.id],
+  start: (p) => ['gemini', '-i', p],
+  skills: sharedSkills,
 };
 
 const copilot = {
@@ -222,6 +243,8 @@ const copilot = {
     return s;
   },
   resume: (s) => ['copilot', `--resume=${s.id}`],
+  start: (p) => ['copilot', '-i', p],
+  skills: sharedSkills,
 };
 
 const cursor = {
@@ -262,6 +285,8 @@ const cursor = {
     } finally { db.close(); }
   },
   resume: (s) => ['cursor-agent', '--resume', s.id],
+  start: (p) => ['cursor-agent', p],
+  skills: sharedSkills,
 };
 
 const pi = {
@@ -276,12 +301,14 @@ const pi = {
       else if (o.type === 'message' && o.message) {
         const r = o.message.role;
         if (r === 'user' || r === 'assistant') s.add(r, o.message.content, o.timestamp);
-        else if (r === 'toolResult') s.add('tool', [{ type: 'tool', name: o.message.toolName, content: o.message.content }], o.timestamp);
+        else if (r === 'toolResult') s.add('tool', [{ type: 'tool-result', name: o.message.toolName, content: o.message.content }], o.timestamp);
       }
     }
     return s.id ? s : null;
   },
   resume: (s) => ['pi', '--session', s.id],
+  start: (p) => ['pi', p],
+  skills: sharedSkills,
 };
 
 const droid = {
@@ -297,6 +324,8 @@ const droid = {
     return s;
   },
   resume: (s) => ['droid', '--resume', s.id],
+  start: (p) => ['droid', p],
+  skills: sharedSkills,
 };
 
 export const adapters = [claude, codex, opencode, commandcode, deepseek, gemini, copilot, cursor, pi, droid];
