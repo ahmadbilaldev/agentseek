@@ -54,11 +54,28 @@ export function toMs(v) {
 /** Session text is untrusted: drop escape and control characters so it can't drive the terminal. */
 export const clean = (s) => String(s ?? '').replace(/\x1b(?:\[[0-?]*[ -\/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|.)?|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
 
+// Tool calls that change a file, by the names agents give them.
+const EDIT = /^(edit|write|create|replace|patch|multi_?edit|notebook_?edit|apply_?patch|(edit|write|create)_file|str_replace)$/i;
+const PATCH = /\*\*\* (?:(?:Update|Add|Delete) File|Move to): ([^\n]+?)(?=\\+[rn]|[\r\n"'`]|$)/g;
+
+/** The files a tool call writes to: a path argument on an edit tool, or the headers of a patch in any tool. */
+export function editedFiles(name, input) {
+  const out = [];
+  let args = input;
+  if (typeof args === 'string' && args.startsWith('{')) { try { args = JSON.parse(args); } catch {} }
+  if (EDIT.test(name) && args && typeof args === 'object') {
+    out.push(args.file_path ?? args.filePath ?? args.path ?? args.absolute_path ?? args.notebook_path);
+  }
+  const text = str(input);
+  if (text.includes('*** ')) for (const m of text.matchAll(PATCH)) out.push(m[1].trim());
+  return out.filter((p) => typeof p === 'string' && p && p.length < 1000 && !p.includes('\n'));
+}
+
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : JSON.stringify(v));
 
 /**
  * Flatten the message "content" shapes agents use (a string, or an array of
- * text / tool-call / tool-result parts) into [{kind: 'text'|'tool', text}].
+ * text / tool-call / tool-result parts) into [{kind: 'text'|'tool', text, files?}].
  */
 export function parts(content) {
   if (typeof content === 'string') return content ? [{ kind: 'text', text: content }] : [];
@@ -73,7 +90,8 @@ export function parts(content) {
       const name = p.name || p.toolName || p.tool || '';
       const body = p.input ?? p.args ?? p.arguments ?? p.content ?? p.output ?? p.result ?? p.state ?? '';
       const text = Array.isArray(body) ? parts(body).map((x) => x.text).join('\n') : str(body);
-      out.push({ kind: 'tool', text: name ? `${name} ${text}` : text });
+      const files = /result|output/.test(t) ? [] : editedFiles(name, p.input ?? p.args ?? p.arguments ?? p.state?.input ?? p.content);
+      out.push({ kind: 'tool', text: name ? `${name} ${text}` : text, files });
     } else if (typeof p.text === 'string') {
       if (p.text) out.push({ kind: 'text', text: p.text });
     } else if (typeof p.content === 'string') {
@@ -85,10 +103,11 @@ export function parts(content) {
 
 /** A session accumulator shared by every adapter. */
 export function newSession(init = {}) {
-  const s = { id: undefined, cwd: undefined, title: undefined, messages: [], ...init };
+  const s = { id: undefined, cwd: undefined, title: undefined, messages: [], files: new Set(), ...init };
   s.add = (role, content, ts) => {
     const r = role === 'user' || role === 'human' ? 'user' : role === 'tool' ? 'tool' : 'assistant';
     for (const p of parts(content)) {
+      p.files?.forEach((f) => s.files.add(clean(f)));
       const text = clean(p.text).trim();
       if (text) s.messages.push({ role: p.kind === 'tool' ? 'tool' : r, text, ts: toMs(ts) });
     }
@@ -104,3 +123,8 @@ export async function openDb(file) {
     return new DatabaseSync(file, { readOnly: true });
   } catch { return null; }
 }
+
+/** Is a command installed? */
+export const onPath = (bin) => (process.env.PATH ?? '').split(path.delimiter).some((d) => {
+  try { fs.accessSync(path.join(d, bin), fs.constants.X_OK); return d !== ''; } catch { return false; }
+});
